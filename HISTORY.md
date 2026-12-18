@@ -7,6 +7,10 @@ _????-??-??_
  * Fix `RandomBinaryNumericSplit` (used by `ExtraTrees`) ignoring
    `minimumLeafSize`, which could also create a child with no points (#TODO).
 
+ * `RandomBinaryNumericSplit` now only makes a split that is better than the
+   best split found so far, so `ExtraTrees` keeps the best of the dimensions
+   tried at each node instead of the last one (#TODO).
+
 ## mlpack 4.9.0
 
 _2026-12-18_

@@ -71,8 +71,9 @@ class RandomBinaryNumericSplit
    * @param aux Auxiliary split information, which may be modified on a
    *      successful split.
    * @param splitIfBetterGain When set to true, it will split only when gain is
-   *      better than the current best gain. Otherwise, it always makes a
-   *      split regardless of gain.
+   *      better than the current best gain, so that a tree keeps the best of
+   *      the dimensions it tries. Otherwise, it always makes a split
+   *      regardless of gain.
    */
   template<bool UseWeights, typename VecType, typename WeightVecType>
   static double SplitIfBetter(
@@ -85,7 +86,7 @@ class RandomBinaryNumericSplit
       const double minimumGainSplit,
       arma::vec& splitInfo,
       AuxiliarySplitInfo& aux,
-      const bool splitIfBetterGain = false);
+      const bool splitIfBetterGain = true);
 
   /**
    * Check if we can split a node.  If we can split a node in a way that
@@ -109,8 +110,9 @@ class RandomBinaryNumericSplit
    * @param fitnessFunction The FitnessFunction object instance. It it used to
    *      evaluate the gain for the split.
    * @param splitIfBetterGain When set to true, it will split only when gain is
-   *      better than the current best gain. Otherwise, it always makes a
-   *      split regardless of gain.
+   *      better than the current best gain, so that a tree keeps the best of
+   *      the dimensions it tries. Otherwise, it always makes a split
+   *      regardless of gain.
    */
   template<bool UseWeights, typename VecType, typename WeightVecType>
   static double SplitIfBetter(
@@ -123,7 +125,7 @@ class RandomBinaryNumericSplit
       arma::vec& splitInfo,
       AuxiliarySplitInfo& aux,
       FitnessFunction& fitnessFunction,
-      const bool splitIfBetterGain = false);
+      const bool splitIfBetterGain = true);
 
   /**
    * If a split was found, returns the number of children of the split.

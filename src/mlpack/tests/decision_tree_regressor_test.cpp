@@ -395,10 +395,10 @@ TEST_CASE("RandomBinaryNumericSplitAlwaysSplit_",
   MSEGain f;
   const double bestGain = f.Evaluate<false>(responses, weights);
   const double gain = RandomBinaryNumericSplit<MSEGain>::SplitIfBetter<false>(
-      bestGain, values, responses, weights, 1, 1e-7, splitInfo, aux, f);
+      bestGain, values, responses, weights, 1, 1e-7, splitInfo, aux, f, false);
   const double weightedGain =
       RandomBinaryNumericSplit<MSEGain>::SplitIfBetter<true>(bestGain, values,
-      responses, weights, 1, 1e-7, splitInfo, aux, f);
+      responses, weights, 1, 1e-7, splitInfo, aux, f, false);
 
   // Make sure that split was made.
   REQUIRE(gain != DBL_MAX);
@@ -1408,4 +1408,33 @@ TEST_CASE("WeightedDecisionTreeMADGainTest", "[DecisionTreeRegressorTest]")
   }
 
   REQUIRE(success == true);
+}
+
+/**
+ * Make sure that a tree built with random splits keeps the best of the
+ * dimensions it tries, not the last one.
+ */
+TEST_CASE("RandomSplitBestDimensionTest_", "[DecisionTreeRegressorTest]")
+{
+  // Only dimension 2 says anything about the response.
+  arma::mat dataset(5, 1000, arma::fill::randu);
+  arma::rowvec responses(1000);
+  for (size_t i = 0; i < 1000; ++i)
+    responses[i] = (dataset(2, i) > 0.5) ? 1.0 : 0.0;
+
+  // A random split of dimension 2 can be worse than a split of another
+  // dimension, when it is very close to the minimum or maximum value, so try
+  // several times.
+  size_t numCorrect = 0;
+  for (size_t trial = 0; trial < 20; ++trial)
+  {
+    // All dimensions are tried in order, and only the root node is split.
+    DecisionTreeRegressor<MSEGain, RandomBinaryNumericSplit> d(dataset,
+        responses, 1, 1e-7, 2);
+
+    if (d.NumChildren() == 2 && d.SplitDimension() == 2)
+      ++numCorrect;
+  }
+
+  REQUIRE(numCorrect >= 15);
 }

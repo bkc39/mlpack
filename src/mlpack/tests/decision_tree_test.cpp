@@ -1982,3 +1982,32 @@ TEST_CASE("RandomSplitAdjacentValuesTest", "[DecisionTreeTest]")
     }
   }
 }
+
+/**
+ * Make sure that a tree built with random splits keeps the best of the
+ * dimensions it tries, not the last one.
+ */
+TEST_CASE("RandomSplitBestDimensionTest", "[DecisionTreeTest]")
+{
+  // Only dimension 2 says anything about the label.
+  arma::mat dataset(5, 1000, arma::fill::randu);
+  arma::Row<size_t> labels(1000);
+  for (size_t i = 0; i < 1000; ++i)
+    labels[i] = (dataset(2, i) > 0.5) ? 1 : 0;
+
+  // A random split of dimension 2 can be worse than a split of another
+  // dimension, when it is very close to the minimum or maximum value, so try
+  // several times.
+  size_t numCorrect = 0;
+  for (size_t trial = 0; trial < 20; ++trial)
+  {
+    // All dimensions are tried in order, and only the root node is split.
+    DecisionTree<GiniGain, RandomBinaryNumericSplit> d(dataset, labels, 2, 1,
+        1e-7, 2);
+
+    if (d.NumChildren() == 2 && d.SplitDimension() == 2)
+      ++numCorrect;
+  }
+
+  REQUIRE(numCorrect >= 15);
+}
