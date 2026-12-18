@@ -397,6 +397,58 @@ TEST_CASE("RandomBinaryNumericSplitMinSamplesTest", "[DecisionTreeTest]")
 }
 
 /**
+ * Check that the RandomBinaryNumericSplit never makes a split that leaves fewer
+ * than the minimum number of points in a child.
+ */
+TEST_CASE("RandomBinaryNumericSplitMinLeafSizeTest", "[DecisionTreeTest]")
+{
+  arma::vec values("0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0");
+  arma::Row<size_t> labels("0 0 0 0 0 1 1 1 1 1 1");
+  arma::rowvec weights(labels.n_elem);
+  weights.ones();
+
+  const size_t minimumLeafSize = 5;
+  const double bestGain = GiniGain::Evaluate<false>(labels, 2, weights);
+
+  // Only some of the random splits leave enough points on both sides, so try
+  // many times.
+  size_t numSplits = 0;
+  for (size_t trial = 0; trial < 100; ++trial)
+  {
+    arma::vec splitInfo;
+    RandomBinaryNumericSplit<GiniGain>::AuxiliarySplitInfo aux;
+
+    // Alternate between the unweighted and the weighted version.
+    const double gain = (trial % 2 == 0) ?
+        RandomBinaryNumericSplit<GiniGain>::SplitIfBetter<false>(bestGain,
+            values, labels, 2, weights, minimumLeafSize, 1e-7, splitInfo, aux) :
+        RandomBinaryNumericSplit<GiniGain>::SplitIfBetter<true>(bestGain,
+            values, labels, 2, weights, minimumLeafSize, 1e-7, splitInfo, aux);
+
+    // If no split was made, there is nothing to check.
+    if (gain == DBL_MAX)
+      continue;
+
+    ++numSplits;
+    size_t leftCount = 0;
+    for (size_t i = 0; i < values.n_elem; ++i)
+    {
+      if (RandomBinaryNumericSplit<GiniGain>::CalculateDirection(values[i],
+          splitInfo, aux) == 0)
+      {
+        ++leftCount;
+      }
+    }
+
+    REQUIRE(leftCount >= minimumLeafSize);
+    REQUIRE(values.n_elem - leftCount >= minimumLeafSize);
+  }
+
+  // Some of the random splits are valid, so some splits should have been made.
+  REQUIRE(numSplits > 0);
+}
+
+/**
  * Check that the RandomBinaryNumericSplit doesn't split a dimension that gives
  * no gain when splitIfBetterGain is true.
  */
@@ -461,10 +513,15 @@ TEST_CASE("RandomBinaryNumericSplitDiffSplitTest", "[DecisionTreeTest]")
         bestGain, values, labels, 2, weights, 3, 1e-7, classProbabilities1,
         aux1);
 
+    // The random split is not made if it leaves too few points in a child.
+    if (classProbabilities1.n_elem == 0)
+      continue;
+
     if (classProbabilities[0] == classProbabilities1[0])
       break;
   }
 
+  REQUIRE(classProbabilities1.n_elem == 1);
   REQUIRE(classProbabilities[0] != classProbabilities1[0]);
 }
 
@@ -1851,4 +1908,77 @@ TEST_CASE("DifferentMaximumDepthTest", "[DecisionTreeTest]")
   REQUIRE(d2.NumChildren() == 2);
   REQUIRE(d2.Child(0).NumChildren() == 2);
   REQUIRE(d2.Child(1).NumChildren() == 2);
+}
+
+/**
+ * Make sure that a tree built with random splits has no leaf with fewer points
+ * than the minimum leaf size.
+ */
+TEST_CASE("RandomSplitMinimumLeafSizeTest", "[DecisionTreeTest]")
+{
+  using TreeType = DecisionTree<GiniGain, RandomBinaryNumericSplit>;
+
+  arma::mat dataset;
+  arma::Row<size_t> labels;
+  if (!Load("vc2.csv", dataset))
+    FAIL("Cannot load test dataset vc2.csv!");
+  if (!Load("vc2_labels.txt", labels))
+    FAIL("Cannot load labels for vc2_labels.txt!");
+
+  const size_t minimumLeafSize = 10;
+  TreeType d(dataset, labels, 3, minimumLeafSize);
+
+  // Count the number of training points that fall into each leaf.
+  std::map<const TreeType*, size_t> leafCounts;
+  for (size_t i = 0; i < dataset.n_cols; ++i)
+  {
+    const TreeType* node = &d;
+    while (node->NumChildren() > 0)
+      node = &node->Child(node->CalculateDirection(dataset.col(i)));
+    ++leafCounts[node];
+  }
+
+  // The tree should have split at least once.
+  REQUIRE(leafCounts.size() > 1);
+  for (const std::pair<const TreeType* const, size_t>& leaf : leafCounts)
+    REQUIRE(leaf.second >= minimumLeafSize);
+}
+
+/**
+ * Make sure that a tree built with random splits does not create an empty
+ * child when the random split value is rounded to the maximum value of the
+ * dimension.
+ */
+TEST_CASE("RandomSplitAdjacentValuesTest", "[DecisionTreeTest]")
+{
+  using TreeType = DecisionTree<GiniGain, RandomBinaryNumericSplit>;
+
+  // The two values are adjacent floating-point numbers, so any random value
+  // between them is rounded to one of them.
+  const double low = 1.0;
+  const double high = std::nextafter(low, 2.0);
+
+  arma::mat dataset(1, 20);
+  arma::Row<size_t> labels(20);
+  for (size_t i = 0; i < 20; ++i)
+  {
+    dataset(0, i) = (i % 2 == 0) ? low : high;
+    labels[i] = i % 2;
+  }
+
+  for (size_t trial = 0; trial < 20; ++trial)
+  {
+    TreeType d;
+    REQUIRE_NOTHROW(d.Train(dataset, labels, 2, 1, 0.0));
+
+    // The tree either does not split, or it separates the two values.
+    if (d.NumChildren() > 0)
+    {
+      REQUIRE(d.NumChildren() == 2);
+      REQUIRE(d.Child(0).NumChildren() == 0);
+      REQUIRE(d.Child(1).NumChildren() == 0);
+      for (size_t i = 0; i < dataset.n_cols; ++i)
+        REQUIRE(d.Classify(dataset.col(i)) == labels[i]);
+    }
+  }
 }

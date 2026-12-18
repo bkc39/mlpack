@@ -435,6 +435,62 @@ TEST_CASE("RandomBinaryNumericSplitMinSamplesTest_",
 }
 
 /**
+ * Check that the RandomBinaryNumericSplit never makes a split that leaves fewer
+ * than the minimum number of points in a child.
+ */
+TEST_CASE("RandomBinaryNumericSplitMinLeafSizeTest_",
+    "[DecisionTreeRegressorTest]")
+{
+  arma::vec values("0.0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0");
+  arma::rowvec responses("0 0 0 0 0 1 1 1 1 1 1");
+  arma::rowvec weights;
+  weights.ones(responses.n_elem);
+
+  const size_t minimumLeafSize = 5;
+  MSEGain f;
+  const double bestGain = f.Evaluate<false>(responses, weights);
+
+  // Only some of the random splits leave enough points on both sides, so try
+  // many times.
+  size_t numSplits = 0;
+  for (size_t trial = 0; trial < 100; ++trial)
+  {
+    arma::vec splitInfo;
+    RandomBinaryNumericSplit<MSEGain>::AuxiliarySplitInfo aux;
+
+    // Alternate between the unweighted and the weighted version.
+    const double gain = (trial % 2 == 0) ?
+        RandomBinaryNumericSplit<MSEGain>::SplitIfBetter<false>(bestGain,
+            values, responses, weights, minimumLeafSize, 1e-7, splitInfo, aux,
+            f) :
+        RandomBinaryNumericSplit<MSEGain>::SplitIfBetter<true>(bestGain,
+            values, responses, weights, minimumLeafSize, 1e-7, splitInfo, aux,
+            f);
+
+    // If no split was made, there is nothing to check.
+    if (gain == DBL_MAX)
+      continue;
+
+    ++numSplits;
+    size_t leftCount = 0;
+    for (size_t i = 0; i < values.n_elem; ++i)
+    {
+      if (RandomBinaryNumericSplit<MSEGain>::CalculateDirection(values[i],
+          splitInfo, aux) == 0)
+      {
+        ++leftCount;
+      }
+    }
+
+    REQUIRE(leftCount >= minimumLeafSize);
+    REQUIRE(values.n_elem - leftCount >= minimumLeafSize);
+  }
+
+  // Some of the random splits are valid, so some splits should have been made.
+  REQUIRE(numSplits > 0);
+}
+
+/**
  * Check that the RandomBinaryNumericSplit doesn't split a dimension that gives
  * no gain when splitIfBetterGain is true.
  */

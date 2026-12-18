@@ -52,7 +52,8 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
   // Picking a random pivot to split the dimension.
   double randomPivot = Random(minValue, maxValue);
 
-  // We need to count the number of points for each class.
+  // We need to count the number of points for each class.  A point equal to
+  // the pivot goes to the left child, as in CalculateDirection().
   arma::Mat<size_t> classCounts;
   arma::mat classWeightSums;
   double totalWeight = 0.0;
@@ -68,7 +69,7 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
 
     for (size_t i = 0; i < data.n_elem; ++i)
     {
-      if (data(i) < randomPivot)
+      if (data(i) <= randomPivot)
       {
         ++leftLeafSize;
         classWeightSums(labels(i), 0) += weights(i);
@@ -89,7 +90,7 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
 
     for (size_t i = 0; i < data.n_elem; ++i)
     {
-      if (data(i) < randomPivot)
+      if (data(i) <= randomPivot)
       {
         ++leftLeafSize;
         ++classCounts(labels(i), 0);
@@ -101,6 +102,10 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
       }
     }
   }
+
+  // Make sure that the split leaves enough points in each child.
+  if (leftLeafSize < minimum || rightLeafSize < minimum)
+    return DBL_MAX;
 
   // Calculate the gain for the left and right child.  Only use weights if
   // needed.
@@ -185,24 +190,29 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
   // Picking a random pivot to split the dimension.
   double randomPivot = Random(minValue, maxValue);
 
-  // We need to count the number of points for each leaf.
+  // We need to count the number of points for each leaf.  A point equal to
+  // the pivot goes to the left child, as in CalculateDirection().
   size_t leftLeafSize = 0;
   size_t rightLeafSize = 0;
   for (size_t i = 0; i < data.n_elem; ++i)
   {
     if (UseWeights)
     {
-      if (data[i] < randomPivot)
+      if (data[i] <= randomPivot)
         totalLeftWeight += weights[i];
       else
         totalRightWeight += weights[i];
     }
 
-    if (data[i] < randomPivot)
+    if (data[i] <= randomPivot)
       ++leftLeafSize;
     else
       ++rightLeafSize;
   }
+
+  // Make sure that the split leaves enough points in each child.
+  if (leftLeafSize < minimum || rightLeafSize < minimum)
+    return DBL_MAX;
 
   // Splitting data to compute gain.
   arma::rowvec leftResponses(leftLeafSize), rightResponses(rightLeafSize);
@@ -218,12 +228,12 @@ double RandomBinaryNumericSplit<FitnessFunction>::SplitIfBetter(
   {
     if (UseWeights)
     {
-      if (data[i] < randomPivot)
+      if (data[i] <= randomPivot)
         leftWeights[l] = weights[i];
       else
         rightWeights[r] = weights[i];
     }
-    if (data[i] < randomPivot)
+    if (data[i] <= randomPivot)
       leftResponses[l++] = responses[i];
     else
       rightResponses[r++] = responses[i];

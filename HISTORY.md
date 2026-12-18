@@ -4,6 +4,8 @@
 
 _????-??-??_
 
+ * Fix `RandomBinaryNumericSplit` (used by `ExtraTrees`) ignoring
+   `minimumLeafSize`, which could also create a child with no points (#TODO).
 
 ## mlpack 4.9.0
 
