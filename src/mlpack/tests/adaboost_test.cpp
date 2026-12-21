@@ -1107,3 +1107,102 @@ TEMPLATE_TEST_CASE("AdaBoostTrainOverloads", "[AdaBoostTest][long]", fmat, mat)
   REQUIRE(a3.WeakLearner(0).MaxIterations() == 1000);
   REQUIRE(a4.WeakLearner(0).MaxIterations() == 100);
 }
+
+/**
+ * A weak learner that is right on two thirds of the points of three classes
+ * must get the weight of SAMME (Zhu et al., 2009), which has a
+ * log(numClasses - 1) term.
+ */
+TEMPLATE_TEST_CASE("AdaBoostThreeClassAlphaTest", "[AdaBoostTest][tiny]", mat,
+    fmat)
+{
+  using MatType = TestType;
+  using eT = typename MatType::elem_type;
+
+  // Three classes of 20 points each, in order on a line.  A decision stump
+  // separates one class from the other two, so it is wrong on one third.
+  MatType data(1, 60);
+  Row<size_t> labels(60);
+  for (size_t i = 0; i < 60; ++i)
+  {
+    data(0, i) = (eT) i;
+    labels(i) = i / 20;
+  }
+
+  AdaBoost<ID3DecisionStump, MatType> a;
+  a.Train(data, labels, 3, 1 /* one weak learner */, 1e-6,
+      1 /* minimum leaf size */);
+
+  // 0.5 * (log((1 - 1/3) / (1/3)) + log(3 - 1)) = log(2).
+  REQUIRE(a.WeakLearners() == 1);
+  REQUIRE(a.Alpha(0) == Approx(std::log(2.0)).epsilon(1e-5));
+}
+
+/**
+ * With two classes, the log(numClasses - 1) term is zero, and the weight of a
+ * weak learner is 0.5 * log((1 - error) / error), as before.
+ */
+TEMPLATE_TEST_CASE("AdaBoostTwoClassAlphaTest", "[AdaBoostTest][tiny]", mat,
+    fmat)
+{
+  using MatType = TestType;
+  using eT = typename MatType::elem_type;
+
+  // 40 points in order on a line; points 20 to 29 are of class 1.  A decision
+  // stump is wrong on one quarter of the points.
+  MatType data(1, 40);
+  Row<size_t> labels(40);
+  for (size_t i = 0; i < 40; ++i)
+  {
+    data(0, i) = (eT) i;
+    labels(i) = (i >= 20 && i < 30) ? 1 : 0;
+  }
+
+  AdaBoost<ID3DecisionStump, MatType> a;
+  a.Train(data, labels, 2, 1 /* one weak learner */, 1e-6,
+      1 /* minimum leaf size */);
+
+  // 0.5 * log((1 - 1/4) / (1/4)) = 0.5 * log(3).
+  REQUIRE(a.WeakLearners() == 1);
+  REQUIRE(a.Alpha(0) == Approx(0.5 * std::log(3.0)).epsilon(1e-5));
+}
+
+/**
+ * Five classes, where no decision stump can be right on more than two fifths
+ * of the points.  Boosting must still work when each weak learner is better
+ * than random guessing but is wrong on more than half of the points.
+ */
+TEMPLATE_TEST_CASE("AdaBoostFiveClassDecisionStumpTest", "[AdaBoostTest]", mat,
+    fmat)
+{
+  using MatType = TestType;
+
+  // Each class has a dimension of its own, in which its points are near 1 and
+  // the points of every other class are near 0.  A decision stump can separate
+  // one class from the other four, and no more.
+  const size_t numClasses = 5;
+  const size_t pointsPerClass = 30;
+  MatType trainData = 0.1 * randn<MatType>(numClasses,
+      numClasses * pointsPerClass);
+  MatType testData = 0.1 * randn<MatType>(numClasses,
+      numClasses * pointsPerClass);
+  Row<size_t> labels(numClasses * pointsPerClass);
+  for (size_t c = 0; c < numClasses; ++c)
+  {
+    for (size_t i = 0; i < pointsPerClass; ++i)
+    {
+      trainData(c, c * pointsPerClass + i) += 1;
+      testData(c, c * pointsPerClass + i) += 1;
+      labels(c * pointsPerClass + i) = c;
+    }
+  }
+
+  AdaBoost<ID3DecisionStump, MatType> a;
+  a.Train(trainData, labels, numClasses, 20, 1e-10,
+      1 /* minimum leaf size */);
+
+  Row<size_t> predictedLabels;
+  a.Classify(testData, predictedLabels);
+
+  REQUIRE(accu(predictedLabels == labels) == labels.n_elem);
+}

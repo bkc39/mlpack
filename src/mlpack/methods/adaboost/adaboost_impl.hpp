@@ -412,8 +412,12 @@ typename MatType::elem_type AdaBoost<WeakLearnerType, MatType>::TrainInternal(
     crt = rt;
 
     // Our goal is to find alphat which minimizes or approximately minimizes the
-    // value of Z as a function of alpha.
-    alphat = 0.5 * std::log((1 + rt) / (1 - rt));
+    // value of Z as a function of alpha.  With more than two classes, the
+    // log(numClasses - 1) term of SAMME (Zhu et al., 2009) keeps alphat
+    // positive for any weak learner that is better than random guessing; the
+    // term is zero for two classes.
+    alphat = 0.5 * (std::log((1 + rt) / (1 - rt)) +
+        std::log(ElemType(numClasses) - 1));
 
     alpha.push_back(alphat);
     wl.push_back(w);

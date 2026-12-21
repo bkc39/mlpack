@@ -4,6 +4,8 @@ The `AdaBoost` class implements the 'adaptive boosting' classifier AdaBoost.MH.
 This classifier is an ensemble of weak learners.  The `AdaBoost` class offers
 control over the weak learners and other behavior via template parameters.  By
 default, the [`Perceptron`](perceptron.md) class is used as a weak learner.
+When there are more than two classes, each weak learner is weighted as in
+SAMME, so a weak learner only needs to be better than random guessing.
 
 `AdaBoost` is useful for classifying points with _discrete labels_ (i.e. `0`,
 `1`, `2`).
@@ -54,6 +56,7 @@ std::cout << arma::accu(predictions == 3) << " test points classified as class "
  * [`DecisionTree`](decision_tree.md)
  * [AdaBoost on Wikipedia](https://en.wikipedia.org/wiki/AdaBoost)
  * [AdaBoost.MH paper (pdf)](https://www.schapire.net/papers/SchapireSi98.pdf)
+ * [SAMME paper (pdf)](https://hastie.su.domains/Papers/samme.pdf)
 
 ### Constructors
 

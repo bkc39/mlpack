@@ -4,6 +4,9 @@
 
 _????-??-??_
 
+ * Fix `AdaBoost` with more than two classes: a weak learner that is better
+   than random guessing, but wrong on more than half of the points, now gets a
+   positive weight (#TODO).
 
 ## mlpack 4.9.0
 

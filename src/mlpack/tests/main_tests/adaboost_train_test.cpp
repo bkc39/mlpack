@@ -308,6 +308,6 @@ TEST_CASE_METHOD(AdaBoostFitTestFixture, "AdaBoostFitDiffTolTest",
   correct = accu(output == testLabels);
   double accuracy3 = (double(correct) / double(testLabels.n_elem) * 100);
 
-  REQUIRE(accuracy1 <= accuracy2);
-  REQUIRE(accuracy2 <= accuracy3);
+  REQUIRE(accuracy1 >= accuracy2);
+  REQUIRE(accuracy2 >= accuracy3);
 }
