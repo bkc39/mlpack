@@ -400,8 +400,9 @@ typename MatType::elem_type AdaBoost<WeakLearnerType, MatType>::TrainInternal(
     if ((i > 0) && (std::abs(rt - crt) < tolerance))
       break;
 
-    // Check if model has converged.
-    if (rt >= 1.0)
+    // Check if model has converged.  rt can be a rounding error short of 1 when
+    // every point is classified correctly, so the labels are compared too.
+    if (rt >= 1.0 || all(predictedLabels == labels))
     {
       // Save the weak learner and terminate.
       alpha.push_back(1.0);

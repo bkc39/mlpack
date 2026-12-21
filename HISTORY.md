@@ -8,6 +8,9 @@ _????-??-??_
    than random guessing, but wrong on more than half of the points, now gets a
    positive weight (#TODO).
 
+ * `AdaBoost` stops training at a weak learner that classifies every point
+   correctly, also when the point weights do not add up to exactly 1 (#TODO).
+
 ## mlpack 4.9.0
 
 _2026-12-18_

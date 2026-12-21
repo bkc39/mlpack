@@ -1206,3 +1206,34 @@ TEMPLATE_TEST_CASE("AdaBoostFiveClassDecisionStumpTest", "[AdaBoostTest]", mat,
 
   REQUIRE(accu(predictedLabels == labels) == labels.n_elem);
 }
+
+/**
+ * A weak learner that classifies every point correctly must end the training
+ * with a weight of 1, whatever the rounding of the sum of the point weights.
+ */
+TEMPLATE_TEST_CASE("AdaBoostPerfectWeakLearnerTest", "[AdaBoostTest][tiny]",
+    mat, fmat)
+{
+  using MatType = TestType;
+  using eT = typename MatType::elem_type;
+
+  // Two classes that a decision stump separates.  Each of the 10 points has a
+  // weight of 0.1, and in double precision ten of those add up to just under 1.
+  MatType data(1, 10);
+  Row<size_t> labels(10);
+  for (size_t i = 0; i < 10; ++i)
+  {
+    data(0, i) = (eT) i;
+    labels(i) = i / 5;
+  }
+
+  AdaBoost<ID3DecisionStump, MatType> a;
+  a.Train(data, labels, 2, 5, 1e-6, 1 /* minimum leaf size */);
+
+  REQUIRE(a.WeakLearners() == 1);
+  REQUIRE(a.Alpha(0) == Approx(1.0));
+
+  Row<size_t> predictedLabels;
+  a.Classify(data, predictedLabels);
+  REQUIRE(accu(predictedLabels == labels) == labels.n_elem);
+}
