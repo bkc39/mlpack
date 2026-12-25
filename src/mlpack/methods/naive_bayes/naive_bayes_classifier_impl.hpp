@@ -229,7 +229,9 @@ void NaiveBayesClassifier<ModelMatType>::LogLikelihood(
     // This is an adaptation of phi() for the case where the covariance is a
     // diagonal matrix.
     ModelMatType diffs = data - repmat(means.col(i), 1, data.n_cols);
-    ModelMatType rhs = -0.5 * arma::diagmat(invVar.col(i)) * diffs;
+    // Scaling each dimension by its inverse variance is the product with a
+    // diagonal matrix, without making a dense matrix of the diagonal.
+    ModelMatType rhs = diffs.each_col() % (-0.5 * invVar.col(i));
     arma::Mat<ElemType> exponents = sum(diffs % rhs, 0);
 
     logLikelihoods.row(i) += (data.n_rows / -2.0 * std::log(2 * M_PI) - 0.5 *

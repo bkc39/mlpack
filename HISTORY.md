@@ -4,6 +4,8 @@
 
 _????-??-??_
 
+ * Speed up `NaiveBayesClassifier::Classify()` for data with many dimensions:
+   it multiplied by a dense matrix where a diagonal one was meant (#TODO).
 
 ## mlpack 4.9.0
 
